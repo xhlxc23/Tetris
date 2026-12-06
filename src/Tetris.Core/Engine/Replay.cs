@@ -34,6 +34,7 @@
 //   GameState end = player.ReplaySingle(data); // 确定性重建整局终态
 // =====================================================================
 
+using System.Linq;
 using Tetris.Core.Enums;
 using Tetris.Core.Models;
 
@@ -63,9 +64,63 @@ public sealed class ReplayRecorder
 
 public sealed class ReplayPlayer
 {
-    public GameState ReplaySingle(ReplayData data) =>
-        throw new NotImplementedException();
+    public GameState ReplaySingle(ReplayData data)
+    {
+        ValidateData(data, expectedSeedCount: 1, isMatch: false);
 
-    public MatchState ReplayMatch(ReplayData data) =>
-        throw new NotImplementedException();
+        // 用录制的 seed 重建方块来源，保证序列与实时完全一致
+        var engine = new GameEngine(new SeededPieceProvider(data.Seeds[0]));
+        var state = engine.NewGame();
+
+        // 按 Tick 稳定排序（同 tick 内保持原列表顺序），逐条重演
+        foreach (var cmd in data.Commands.OrderBy(c => c.Tick))
+        {
+            state = engine.Step(state, cmd.Command);
+        }
+
+        return state;
+    }
+
+    public MatchState ReplayMatch(ReplayData data)
+    {
+        ValidateData(data, expectedSeedCount: 2, isMatch: true);
+
+        var engine = new MatchEngine(
+            new SeededPieceProvider(data.Seeds[0]),
+            new SeededPieceProvider(data.Seeds[1]));
+        var match = engine.NewMatch();
+
+        foreach (var cmd in data.Commands.OrderBy(c => c.Tick))
+        {
+            match = engine.Step(match, cmd.PlayerIndex, cmd.Command);
+        }
+
+        return match;
+    }
+
+    private static void ValidateData(ReplayData data, int expectedSeedCount, bool isMatch)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+
+        if (data.Seeds is null || data.Seeds.Count != expectedSeedCount)
+        {
+            throw new ArgumentException(
+                $"Replay data must contain exactly {expectedSeedCount} seed(s).",
+                nameof(data));
+        }
+
+        if (data.Commands is null)
+        {
+            throw new ArgumentException("Replay data must contain a command list.", nameof(data));
+        }
+
+        foreach (var command in data.Commands)
+        {
+            if (command is null || command.Tick < 0 ||
+                (isMatch && command.PlayerIndex is not (0 or 1)))
+            {
+                throw new ArgumentException("Replay data contains an invalid command.", nameof(data));
+            }
+        }
+    }
 }

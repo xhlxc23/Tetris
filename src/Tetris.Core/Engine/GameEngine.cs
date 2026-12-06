@@ -45,18 +45,158 @@ public sealed class GameEngine
 
     public GameEngine(IPieceProvider pieceProvider)
     {
-        _pieceProvider = pieceProvider;
+        _pieceProvider = pieceProvider ?? throw new ArgumentNullException(nameof(pieceProvider));
+    }
+
+    // 依据实际点阵边界计算出生锚点，保证不同宽度的方块水平居中、顶部对齐。
+    private static Tetromino CreateSpawnedPiece(TetrominoType type)
+    {
+        var piece = TetrominoFactory.Create(type, new Position(0, 0));
+        int minX = piece.Shape.Min(cell => cell.X);
+        int maxX = piece.Shape.Max(cell => cell.X);
+        int minY = piece.Shape.Min(cell => cell.Y);
+
+        int x = (GameRules.BoardWidth - (maxX - minX + 1)) / 2 - minX;
+        int y = -minY;
+        return piece.Move(x, y);
     }
 
     public GameState NewGame()
     {
-        _ = _pieceProvider; // 实现时：用 provider 生成首个当前方块与 Next
-        throw new NotImplementedException();
+        var board = new Board(GameRules.BoardWidth, GameRules.BoardHeight);
+        // 顺序确定：先取 Current 再取 Next，保证同 seed + 同命令序列 → 同结果
+        var currentType = _pieceProvider.Next();
+        var nextType = _pieceProvider.Next();
+        var current = CreateSpawnedPiece(currentType);
+        var status = CollisionDetector.CanPlace(board, current.Cells)
+            ? GameStatus.Ready
+            : GameStatus.GameOver;
+        return new GameState(
+            board,
+            current,
+            nextType,
+            score: 0,
+            level: GameRules.LevelForLines(0),
+            linesCleared: 0,
+            status: status);
     }
 
     public GameState Step(GameState state, GameCommand command)
     {
-        _ = _pieceProvider; // 实现时：锁定方块后用 provider 取新 Next
-        throw new NotImplementedException();
+        // Restart：任何状态下都重开为一局新游戏
+        if (command == GameCommand.Restart)
+        {
+            return NewGame();
+        }
+
+        // Pause：仅在 Running <-> Paused 间切换；Ready / GameOver 下忽略
+        if (command == GameCommand.Pause)
+        {
+            return state.Status switch
+            {
+                GameStatus.Running => WithStatus(state, GameStatus.Paused),
+                GameStatus.Paused => WithStatus(state, GameStatus.Running),
+                _ => state.Clone()
+            };
+        }
+
+        // GameOver：除 Restart 外不再接受任何命令
+        if (state.Status == GameStatus.GameOver)
+        {
+            return state.Clone();
+        }
+
+        // Paused：忽略操作命令，原样返回
+        if (state.Status == GameStatus.Paused)
+        {
+            return state.Clone();
+        }
+
+        // Ready：首条操作命令启动游戏（转为 Running）并应用该命令
+        var status = state.Status == GameStatus.Ready ? GameStatus.Running : state.Status;
+
+        var current = state.Current;
+        var board = state.Board;
+
+        switch (command)
+        {
+            case GameCommand.MoveLeft:
+            case GameCommand.MoveRight:
+            {
+                if (current is null) return state.Clone();
+                int dx = command == GameCommand.MoveLeft ? -1 : 1;
+                var moved = current.Move(dx, 0);
+                if (CollisionDetector.CanPlace(board, moved.Cells))
+                    return new GameState(board, moved, state.Next, state.Score, state.Level, state.LinesCleared, status);
+                return state.Clone(); // 非法：完整保留原状态，不推进 RNG
+            }
+
+            case GameCommand.RotateClockwise:
+            case GameCommand.RotateCounterClockwise:
+            {
+                if (current is null) return state.Clone();
+                int dir = command == GameCommand.RotateClockwise ? +1 : -1;
+                var rotated = current.Rotate(dir);
+                if (CollisionDetector.CanPlace(board, rotated.Cells))
+                    return new GameState(board, rotated, state.Next, state.Score, state.Level, state.LinesCleared, status);
+                return state.Clone(); // 旋转失败回退，无 wall kick
+            }
+
+            case GameCommand.SoftDrop:
+            case GameCommand.Tick:
+            {
+                if (current is null) return state.Clone();
+                var down = current.Move(0, 1);
+                if (CollisionDetector.CanPlace(board, down.Cells))
+                    return new GameState(board, down, state.Next, state.Score, state.Level, state.LinesCleared, status);
+                return LockAndSpawn(state, current, status); // 触底：锁定 → 消行 → 出新方块
+            }
+
+            case GameCommand.HardDrop:
+            {
+                if (current is null) return state.Clone();
+                var piece = current;
+                // 一直下移到不能再下
+                while (true)
+                {
+                    var next = piece.Move(0, 1);
+                    if (!CollisionDetector.CanPlace(board, next.Cells)) break;
+                    piece = next;
+                }
+                return LockAndSpawn(state, piece, status);
+            }
+
+            default:
+                return state.Clone();
+        }
     }
+
+    // 触底锁定流程：锁当前方块 → 消行 → 计分/升级 → 生成新方块 → 触顶判 GameOver
+    // 注意：仅在确定要锁定时调用 _pieceProvider.Next()，非法命令不会走到这里
+    private GameState LockAndSpawn(GameState state, Tetromino piece, GameStatus status)
+    {
+        var board = state.Board.Clone(); // 绝不修改入参棋盘
+        board.Lock(piece);
+        int cleared = board.ClearFullLines();
+
+        int linesCleared = state.LinesCleared + cleared;
+        int score = state.Score + GameRules.ScoreForLines(cleared);
+        int level = GameRules.LevelForLines(linesCleared);
+
+        // 当前方块升级为原 Next，再从 provider 取新的 Next
+        var currentType = state.Next;
+        var nextType = _pieceProvider.Next();
+        var current = CreateSpawnedPiece(currentType);
+
+        // 新方块出生即重叠 → 触顶 GameOver
+        var newStatus = CollisionDetector.CanPlace(board, current.Cells)
+            ? status
+            : GameStatus.GameOver;
+
+        return new GameState(board, current, nextType, score, level, linesCleared, newStatus);
+    }
+
+    // 仅改变状态，其余数据深拷贝，避免返回对象与旧快照共享可变棋盘。
+    private static GameState WithStatus(GameState state, GameStatus status) =>
+        new(state.Board.Clone(), state.Current?.Clone(), state.Next, state.Score, state.Level, state.LinesCleared, status);
 }

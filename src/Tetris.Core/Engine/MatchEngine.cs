@@ -38,26 +38,98 @@ namespace Tetris.Core.Engine;
 
 public sealed class MatchEngine
 {
-    private readonly IPieceProvider _player1Provider;
-    private readonly IPieceProvider _player2Provider;
+    private readonly GameEngine _player1Engine;
+    private readonly GameEngine _player2Engine;
 
     public MatchEngine(IPieceProvider player1Provider, IPieceProvider player2Provider)
     {
-        _player1Provider = player1Provider;
-        _player2Provider = player2Provider;
+        // 每名玩家由独立 GameEngine 驱动，各自使用注入的方块来源。
+        _player1Engine = new GameEngine(player1Provider);
+        _player2Engine = new GameEngine(player2Provider);
     }
 
-    public MatchState NewMatch()
-    {
-        _ = _player1Provider; // 实现时：为两名玩家各生成初始方块
-        _ = _player2Provider;
-        throw new NotImplementedException();
-    }
+    public MatchState NewMatch() =>
+        new(_player1Engine.NewGame(), _player2Engine.NewGame(), winner: null);
 
     public MatchState Step(MatchState state, int playerIndex, GameCommand command)
     {
-        _ = _player1Provider; // 实现时：按 playerIndex 路由到对应玩家
-        _ = _player2Provider;
-        throw new NotImplementedException();
+        // Restart 重开整场，即使当前已经有胜者也允许重新开始。
+        if (command == GameCommand.Restart)
+        {
+            return NewMatch();
+        }
+
+        // 非法玩家索引视为无效命令：返回原状态等价副本
+        if (playerIndex != 0 && playerIndex != 1)
+        {
+            return state.Clone();
+        }
+
+        // 对局已结束：忽略后续命令
+        if (state.Winner is not null)
+        {
+            return state.Clone();
+        }
+
+        bool isPlayer1 = playerIndex == 0;
+        var engine = isPlayer1 ? _player1Engine : _player2Engine;
+
+        var actorBefore = isPlayer1 ? state.Player1 : state.Player2;
+        var opponentBefore = isPlayer1 ? state.Player2 : state.Player1;
+
+        // 1. 路由命令到行动方
+        var actorAfter = engine.Step(actorBefore, command);
+
+        // 2. 本次消行数 = 新老状态累计消行之差
+        int clearedDelta = actorAfter.LinesCleared - actorBefore.LinesCleared;
+        int garbage = actorAfter.Status == GameStatus.GameOver
+            ? 0
+            : GameRules.GarbageLinesFor(clearedDelta);
+
+        var opponentAfter = opponentBefore;
+        if (garbage > 0 && opponentBefore.Status != GameStatus.GameOver)
+        {
+            // 改对方棋盘前先深拷贝，绝不修改入参
+            var board = opponentBefore.Board.Clone();
+            for (int i = 0; i < garbage; i++)
+            {
+                // 空洞列从确定性的对局状态推导，不消耗方块 Provider 序列；
+                // 因此对战回放可复现，且垃圾行不会改变攻击方后续方块。
+                int holeColumn = (actorAfter.LinesCleared + playerIndex + i) % board.Width;
+                board.AddGarbageLine(holeColumn);
+            }
+
+            // 垃圾行可能把对方当前方块顶到重叠：若已放不下，对方 GameOver
+            var opponentStatus = opponentBefore.Status;
+            if (opponentBefore.Current is { } cur &&
+                !CollisionDetector.CanPlace(board, cur.Cells))
+            {
+                opponentStatus = GameStatus.GameOver;
+            }
+
+            opponentAfter = new GameState(
+                board,
+                opponentBefore.Current,
+                opponentBefore.Next,
+                opponentBefore.Score,
+                opponentBefore.Level,
+                opponentBefore.LinesCleared,
+                opponentStatus);
+        }
+
+        // 3. 胜负判定：任一方 GameOver → 另一方胜
+        int? winner = null;
+        if (actorAfter.Status == GameStatus.GameOver)
+        {
+            winner = isPlayer1 ? 2 : 1;
+        }
+        else if (opponentAfter.Status == GameStatus.GameOver)
+        {
+            winner = isPlayer1 ? 1 : 2;
+        }
+
+        return isPlayer1
+            ? new MatchState(actorAfter, opponentAfter, winner)
+            : new MatchState(opponentAfter, actorAfter, winner);
     }
 }
