@@ -157,9 +157,17 @@ Engine      （依赖 Enums + Models + Interfaces）
   ```csharp
   public sealed class Tetromino
   {
+      // 构造：单一形状（形状铺满 4 个旋转态，Rotate 不改变点阵，仅用于形状恒定的场景）
+      Tetromino(TetrominoType type, Position position, int rotation,
+                IReadOnlyList<Position> shape);
+      // 构造：携带完整 4 个旋转态点阵（TetrominoFactory 使用；Models 层不依赖 Engine 层，
+      //       点阵由工厂传入，本类只负责在旋转态之间切换）
+      Tetromino(TetrominoType type, Position position, int rotation,
+                IReadOnlyList<IReadOnlyList<Position>> rotationShapes);
+
       TetrominoType Type { get; }                       // 方块类型
       Position Position { get; }                        // 当前位置
-      int Rotation { get; }                             // 旋转态 0~3
+      int Rotation { get; }                             // 旋转态 0~3（构造时自动归一）
       IReadOnlyList<Position> Shape { get; }            // 当前旋转态的相对坐标点阵
       IEnumerable<Position> Cells { get; }              // 当前旋转态的绝对坐标
       Tetromino Move(int dx, int dy);                   // 平移，返回新实例
@@ -181,6 +189,8 @@ Engine      （依赖 Enums + Models + Interfaces）
   - **不可变**：`Move` / `Rotate` 不修改原实例，返回新实例；若新位置非法，引擎丢弃该新实例、保持原状态。
   - `Shape` 为相对 `Position` 的坐标；`Cells` 为绝对坐标（供碰撞检测使用）。
   - 七种形状及 4 个旋转态的点阵数据由 `TetrominoFactory` 提供，本类不关心具体形状。
+  - **旋转态的传递方式**（成员 A/B 的约定）：`Models` 层不能引用 `Engine` 层的 `TetrominoFactory`，因此由工厂在 `Create` 时把该方块的全部 4 个旋转态点阵一次性传入 `Tetromino`；`Rotate` 仅在已持有的点阵之间切换索引，不做矩阵运算，也不产生新的形状数据。
+  - 原有 4 参数构造签名保持不变，语义为"只提供单一形状"，供形状恒定或测试构造任意点阵使用；标准七种方块一律走 `TetrominoFactory.Create`。
 
 #### `Board` —— 棋盘
 
@@ -212,6 +222,7 @@ Engine      （依赖 Enums + Models + Interfaces）
   ```
 
 - **约定**：内部网格存 `TetrominoType?`（`null` 为空），不含颜色信息；尺寸取自 `GameRules`，本类不定义常量；垃圾行的空洞列由上层（`MatchEngine`）决定。
+  补充细节：`Lock` 对越界格子不做写入（忽略，不抛异常）；`ClearFullLines` 只下移非满行、保持其相对顺序，并在返回前把顶部空出的行置空；`AddGarbageLine` 把原有内容整体上移一行（顶部一行的内容移出棋盘即丢弃），新行用 `TetrominoType.O` 作为"已占用"占位类型（棋盘没有独立的垃圾枚举值，颜色由 Wpf 层决定），`holeColumn` 越界时该行整行填满。
 
 #### `GameState` —— 单局快照
 
