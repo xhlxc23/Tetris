@@ -20,8 +20,45 @@
 //   ReplayData data = store.Load("replay.json"); // 供 ReplayPlayer 重放
 // =====================================================================
 
+using System.IO;
+using System.Text.Json;
+using Tetris.Core.Engine;
+
 namespace Tetris.Wpf.Services;
 
 public sealed class ReplayFileStore
 {
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        RespectRequiredConstructorParameters = true
+    };
+
+    public void Save(ReplayData data, string path)
+    {
+        string json = JsonSerializer.Serialize(data);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, json);
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
+    }
+
+    public ReplayData Load(string path)
+    {
+        using var file = File.OpenRead(path);
+        var data = JsonSerializer.Deserialize<ReplayData>(file, ReadOptions);
+        if (data?.Seeds is not { Count: 1 or 2 } || data.Commands is null)
+            throw new InvalidDataException("回放缺少玩家种子或命令列表。");
+        int lastTick = 0;
+        foreach (var command in data.Commands)
+        {
+            if (command is null || command.Tick < lastTick || command.PlayerIndex < 0 ||
+                command.PlayerIndex >= data.Seeds.Count || !Enum.IsDefined(command.Command))
+                throw new InvalidDataException("回放的命令顺序、玩家或操作无效。");
+            lastTick = command.Tick;
+        }
+        return data;
+    }
 }

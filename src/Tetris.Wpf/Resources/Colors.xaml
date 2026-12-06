@@ -3,7 +3,25 @@
      功能定义：定义窗口背景、七种方块颜色等画刷资源
      依赖：无
      约定：方块类型 → 颜色 的映射集中在此，供 GameBoardControl 等引用
+     对外接口：主题画刷和七种枚举键。
+     怎么用：棋盘和预览控件按方块类型查找画刷。
 ===================================================================== -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:e="clr-namespace:Tetris.Core.Enums;assembly=Tetris.Core">
+    <SolidColorBrush x:Key="Canvas" Color="#101B24"/>
+    <SolidColorBrush x:Key="Surface" Color="#192A36"/>
+    <SolidColorBrush x:Key="Well" Color="#101F2B"/>
+    <SolidColorBrush x:Key="Cell" Color="#192E3A"/>
+    <SolidColorBrush x:Key="Line" Color="#354B58"/>
+    <SolidColorBrush x:Key="Ink" Color="#EFF4EA"/>
+    <SolidColorBrush x:Key="Muted" Color="#ADBFCA"/>
+    <SolidColorBrush x:Key="Accent" Color="#AFE5BC"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.I}" Color="#73DADC"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.O}" Color="#ECD47B"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.T}" Color="#B8A4EC"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.S}" Color="#96D79B"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.Z}" Color="#ED8896"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.J}" Color="#87AEED"/>
+    <SolidColorBrush x:Key="{x:Static e:TetrominoType.L}" Color="#EDAD77"/>
 </ResourceDictionary>

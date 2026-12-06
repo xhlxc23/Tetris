@@ -1,9 +1,9 @@
-﻿<Application x:Class="Tetris.Wpf.App"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Tetris.Wpf"
-             StartupUri="MainWindow.xaml">
+<!-- 功能：启动主窗口。依赖：主题资源。接口：应用级资源字典。约定：颜色先于样式。用法：运行 WPF 项目。 -->
+<Application x:Class="Tetris.Wpf.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <ResourceDictionary><ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Resources/Colors.xaml"/>
+            <ResourceDictionary Source="Resources/Styles.xaml"/>
+        </ResourceDictionary.MergedDictionaries></ResourceDictionary>
     </Application.Resources>
 </Application>

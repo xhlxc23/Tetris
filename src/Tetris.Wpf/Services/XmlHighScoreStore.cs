@@ -17,8 +17,39 @@
 //   store.Save(newScore);         // 破纪录时保存
 // =====================================================================
 
+using System.IO;
+using System.Xml;
+using System.Xml.Linq;
+
 namespace Tetris.Wpf.Services;
 
 public sealed class XmlHighScoreStore
 {
+    private readonly string path = Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.ApplicationData), "Tetris", "highscore.xml");
+
+    public int Load()
+    {
+        try
+        {
+            var score = XElement.Load(path);
+            return score.Name == "HighScore" && int.TryParse(score.Value, out int value) ? Math.Max(0, value) : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return 0;
+        }
+    }
+
+    public void Save(int score)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            new XElement("HighScore", Math.Max(score, Load())).Save(temp);
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
+    }
 }
