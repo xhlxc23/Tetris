@@ -11,6 +11,7 @@
 //   - static bool CanPlace(Board board, IEnumerable<Position> cells)
 //       参数：board 目标棋盘；cells 待放置的绝对坐标集合（可由 Tetromino.Cells 获得）
 //       返回：true 全部在边界内且不与已固定方块重叠；false 任一越界或重叠
+//       说明：空集合视为可放置，返回 true
 // 关键约定：
 //   - 无状态纯函数，不修改棋盘
 //   - 输入为绝对坐标（可由 Tetromino.Cells 获得）
@@ -26,6 +27,20 @@ namespace Tetris.Core.Engine;
 
 public static class CollisionDetector
 {
-    public static bool CanPlace(Board board, IEnumerable<Position> cells) =>
-        throw new NotImplementedException();
+    public static bool CanPlace(Board board, IEnumerable<Position> cells)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(cells);
+
+        foreach (Position cell in cells)
+        {
+            // 越界（左/右/上/下）或与已固定方块重叠，均视为不可放置
+            if (!board.InBounds(cell.X, cell.Y) || !board.IsEmpty(cell.X, cell.Y))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
