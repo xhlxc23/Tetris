@@ -21,7 +21,7 @@
 // 关键约定：
 //   - playerIndex 取值 0/1（对应 Player1/Player2），非法值视为无效命令
 //   - 垃圾行：某玩家一次消 k 行，按 GameRules.GarbageLinesFor(k) 向对方 AddGarbageLine
-//   - 垃圾行空洞列由对应玩家的随机源生成，保证回放确定
+//   - 垃圾行空洞列由对局状态确定性推导，不消耗方块来源
 //   - 胜负：任一玩家 Status 变为 GameOver 时，另一方胜（记录到 MatchState.Winner）
 // 怎么用（用法示例）：
 //   var engine = new MatchEngine(new SeededPieceProvider(1), new SeededPieceProvider(2));
@@ -91,18 +91,28 @@ public sealed class MatchEngine
         {
             // 改对方棋盘前先深拷贝，绝不修改入参
             var board = opponentBefore.Board.Clone();
+            bool overflowed = false;
             for (int i = 0; i < garbage; i++)
             {
                 // 空洞列从确定性的对局状态推导，不消耗方块 Provider 序列；
                 // 因此对战回放可复现，且垃圾行不会改变攻击方后续方块。
                 int holeColumn = (actorAfter.LinesCleared + playerIndex + i) % board.Width;
+                for (int x = 0; x < board.Width; x++)
+                {
+                    if (!board.IsEmpty(x, 0))
+                    {
+                        overflowed = true;
+                        break;
+                    }
+                }
+
                 board.AddGarbageLine(holeColumn);
             }
 
-            // 垃圾行可能把对方当前方块顶到重叠：若已放不下，对方 GameOver
+            // 垃圾行挤出顶部固定方块，或顶到当前活动方块时，对方 GameOver。
             var opponentStatus = opponentBefore.Status;
-            if (opponentBefore.Current is { } cur &&
-                !CollisionDetector.CanPlace(board, cur.Cells))
+            if (overflowed ||
+                (opponentBefore.Current is { } cur && !CollisionDetector.CanPlace(board, cur.Cells)))
             {
                 opponentStatus = GameStatus.GameOver;
             }

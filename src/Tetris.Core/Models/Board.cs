@@ -25,7 +25,7 @@
 // 关键约定：
 //   - 尺寸来自 GameRules.BoardWidth/BoardHeight，本类不写死常量
 //   - 网格存储 TetrominoType?（null=空），不含颜色信息
-//   - 垃圾行空洞列由上层决定（对战随机、但需确定性，见 MatchEngine）
+//   - 垃圾行空洞列由上层决定（对战时从状态确定性推导，见 MatchEngine）
 //   - 垃圾行用 TetrominoType.O 作为“已占用”占位类型（枚举没有独立的垃圾值，
 //     颜色区分由 Wpf 层决定）；Lock 对越界格子忽略而不抛异常
 // 怎么用（用法示例）：

@@ -158,6 +158,22 @@ public class MatchTests
     }
 
     [Fact]
+    public void GarbageLine_PushingFixedCellsAboveBoard_MakesOpponentLose()
+    {
+        var engine = Engine();
+        var match = MatchWithDoubleClearForPlayerOne();
+        var defender = FreshState(TetrominoType.O);
+        defender.Board.Lock(TestSupport.SingleCell(TetrominoType.J, new Position(0, 0)));
+        match = new MatchState(match.Player1, defender, winner: null);
+
+        var after = engine.Step(match, 0, GameCommand.HardDrop);
+
+        Assert.Equal(GameStatus.GameOver, after.Player2.Status);
+        Assert.Equal(1, after.Winner);
+        Assert.Equal(TetrominoType.J, match.Player2.Board[0, 0]); // 输入快照未被修改
+    }
+
+    [Fact]
     public void Step_AfterWinnerIsDecided_IsIgnored()
     {
         var engine = Engine();

@@ -59,7 +59,9 @@ public sealed class ReplayRecorder
     public void Record(int tick, int playerIndex, GameCommand command) =>
         _commands.Add(new ReplayCommand(tick, playerIndex, command));
 
-    public ReplayData ToData() => new(_seeds, _commands);
+    public ReplayData ToData() => new(
+        Array.AsReadOnly(_seeds.ToArray()),
+        Array.AsReadOnly(_commands.ToArray()));
 }
 
 public sealed class ReplayPlayer
@@ -117,6 +119,7 @@ public sealed class ReplayPlayer
         foreach (var command in data.Commands)
         {
             if (command is null || command.Tick < 0 ||
+                !Enum.IsDefined(command.Command) ||
                 (isMatch && command.PlayerIndex is not (0 or 1)))
             {
                 throw new ArgumentException("Replay data contains an invalid command.", nameof(data));

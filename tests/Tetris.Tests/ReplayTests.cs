@@ -11,6 +11,7 @@
 // 约定：用固定 seed + 固定命令序列，断言回放结果与直接跑引擎完全一致
 // =====================================================================
 
+using System.Text.Json;
 using Tetris.Core.Engine;
 using Tetris.Core.Enums;
 using Tetris.Core.Models;
@@ -51,6 +52,38 @@ public class ReplayTests
         Assert.Equal(new ReplayCommand(0, 0, GameCommand.MoveLeft), data.Commands[0]);
         Assert.Equal(new ReplayCommand(1, 0, GameCommand.HardDrop), data.Commands[1]);
         Assert.Equal(new ReplayCommand(2, 1, GameCommand.Pause), data.Commands[2]);
+    }
+
+    [Fact]
+    public void Recorder_ToData_IsAnImmutableSnapshot()
+    {
+        var recorder = new ReplayRecorder();
+        recorder.Start(new[] { 42 });
+        recorder.Record(0, 0, GameCommand.MoveLeft);
+        var data = recorder.ToData();
+
+        recorder.Record(1, 0, GameCommand.Tick);
+        recorder.Start(new[] { 99 });
+
+        Assert.Equal(new[] { 42 }, data.Seeds);
+        Assert.Equal(new[] { new ReplayCommand(0, 0, GameCommand.MoveLeft) }, data.Commands);
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)data.Seeds).Add(7));
+    }
+
+    [Fact]
+    public void ReplayData_Snapshot_RoundTripsThroughJson()
+    {
+        var recorder = new ReplayRecorder();
+        recorder.Start(new[] { 42 });
+        recorder.Record(0, 0, GameCommand.MoveLeft);
+        var data = recorder.ToData();
+
+        var json = JsonSerializer.Serialize(data);
+        var restored = JsonSerializer.Deserialize<ReplayData>(json);
+
+        Assert.NotNull(restored);
+        Assert.Equal(data.Seeds, restored!.Seeds);
+        Assert.Equal(data.Commands, restored.Commands);
     }
 
     [Fact]
@@ -119,6 +152,16 @@ public class ReplayTests
         var data = new ReplayData(
             new[] { 1 },
             new[] { new ReplayCommand(-1, 0, GameCommand.Tick) });
+
+        Assert.Throws<ArgumentException>(() => new ReplayPlayer().ReplaySingle(data));
+    }
+
+    [Fact]
+    public void ReplaySingle_WithUnknownCommand_Throws()
+    {
+        var data = new ReplayData(
+            new[] { 1 },
+            new[] { new ReplayCommand(0, 0, (GameCommand)int.MaxValue) });
 
         Assert.Throws<ArgumentException>(() => new ReplayPlayer().ReplaySingle(data));
     }

@@ -97,6 +97,22 @@ public class RotationTests
     }
 
     [Fact]
+    public void Constructor_CopiesAndProtectsRotationShapes()
+    {
+        var sourceShape = new[] { new Position(0, 0), new Position(1, 0) };
+        IReadOnlyList<Position>[] sourceRotations =
+            [sourceShape, sourceShape, sourceShape, sourceShape];
+
+        var piece = new Tetromino(TetrominoType.I, new Position(0, 0), 0, sourceRotations);
+        sourceShape[0] = new Position(9, 9);
+        sourceRotations[0] = new[] { new Position(8, 8) };
+
+        Assert.Equal(new Position(0, 0), piece.Shape[0]);
+        var exposedShape = Assert.IsAssignableFrom<IList<Position>>(piece.Shape);
+        Assert.Throws<NotSupportedException>(() => exposedShape[0] = new Position(7, 7));
+    }
+
+    [Fact]
     public void T_RotatedClockwise_MatchesExpectedPointSet()
     {
         var piece = TetrominoFactory.Create(TetrominoType.T, new Position(2, 3));

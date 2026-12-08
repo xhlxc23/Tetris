@@ -69,6 +69,16 @@ public sealed class Tetromino
         Position position,
         int rotation,
         IReadOnlyList<IReadOnlyList<Position>> rotationShapes)
+        : this(type, position, rotation, rotationShapes, copyShapes: true)
+    {
+    }
+
+    private Tetromino(
+        TetrominoType type,
+        Position position,
+        int rotation,
+        IReadOnlyList<IReadOnlyList<Position>> rotationShapes,
+        bool copyShapes)
     {
         ArgumentNullException.ThrowIfNull(rotationShapes);
         if (rotationShapes.Count != RotationStateCount)
@@ -81,13 +91,13 @@ public sealed class Tetromino
         Type = type;
         Position = position;
         Rotation = NormalizeRotation(rotation);
-        _rotationShapes = rotationShapes;
+        _rotationShapes = copyShapes ? CopyRotationShapes(rotationShapes) : rotationShapes;
     }
 
     public IEnumerable<Position> Cells => Shape.Select(p => new Position(Position.X + p.X, Position.Y + p.Y));
 
     public Tetromino Move(int dx, int dy) =>
-        new(Type, new Position(Position.X + dx, Position.Y + dy), Rotation, _rotationShapes);
+        new(Type, new Position(Position.X + dx, Position.Y + dy), Rotation, _rotationShapes, copyShapes: false);
 
     public Tetromino Rotate(int direction)
     {
@@ -96,11 +106,11 @@ public sealed class Tetromino
             return Clone();
         }
 
-        return new Tetromino(Type, Position, Rotation + Math.Sign(direction), _rotationShapes);
+        return new Tetromino(Type, Position, Rotation + Math.Sign(direction), _rotationShapes, copyShapes: false);
     }
 
     public Tetromino Clone() =>
-        new(Type, Position, Rotation, _rotationShapes);
+        new(Type, Position, Rotation, _rotationShapes, copyShapes: false);
 
     /// <summary>把任意整数旋转态归一到 0~3，避免索引越界。</summary>
     private static int NormalizeRotation(int rotation) =>
@@ -111,5 +121,19 @@ public sealed class Tetromino
     {
         ArgumentNullException.ThrowIfNull(shape);
         return new[] { shape, shape, shape, shape };
+    }
+
+    private static IReadOnlyList<IReadOnlyList<Position>> CopyRotationShapes(
+        IReadOnlyList<IReadOnlyList<Position>> rotationShapes)
+    {
+        var copy = new IReadOnlyList<Position>[RotationStateCount];
+        for (int i = 0; i < RotationStateCount; i++)
+        {
+            var shape = rotationShapes[i]
+                ?? throw new ArgumentException("旋转态点阵不能为 null。", nameof(rotationShapes));
+            copy[i] = Array.AsReadOnly(shape.ToArray());
+        }
+
+        return Array.AsReadOnly(copy);
     }
 }
