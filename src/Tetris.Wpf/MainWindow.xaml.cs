@@ -79,12 +79,13 @@ public partial class MainWindow : Window
     {
         SetLayout(Duel.IsChecked == true);
         var board = new Board(GameRules.BoardWidth, GameRules.BoardHeight);
+        // 用显式数组指定点阵类型，避免与接收 4 个旋转态的重载产生二义性
         var sample = new Tetromino(TetrominoType.T, new Position(4, 5), 0,
-            [new(0, 1), new(1, 1), new(2, 1), new(1, 0)]);
+            new Position[] { new(0, 1), new(1, 1), new(2, 1), new(1, 0) });
         Board1.SetState(board, sample);
         Board2.SetState(board, sample.Move(1, 2));
         var preview = new Tetromino(TetrominoType.O, new Position(0, 0), 0,
-            [new(0, 0), new(1, 0), new(0, 1), new(1, 1)]);
+            new Position[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) });
         Next1.SetPreview(preview);
         Next2.SetPreview(sample);
         Hud1.Display(0, 1, 0);
