@@ -10,8 +10,12 @@
 //   - SequencePieceProvider(params TetrominoType[] sequence)
 //       参数：sequence 固定方块序列（可变参数，也可传数组）；内部拷贝，调用方后续修改不影响
 //   - TetrominoType Next() : TetrominoType —— 按顺序取下一个；序列耗尽后从头循环
+//   - int Count { get; } —— 固定序列的长度（只读，便于测试断言）
 // 关键约定：
 //   - 仅用于测试，不进入生产代码（生产用 SeededPieceProvider）；保证测试完全可预期
+//   - 耗尽策略：循环。即第 n 次调用返回 sequence[n % Count]；
+//     这样测试可以反复取方块，不必精确计算引擎会取几次
+//   - 构造时传空序列视为编程错误，直接抛 ArgumentException（循环没有意义）
 // 怎么用（用法示例）：
 //   var provider = new SequencePieceProvider(TetrominoType.T, TetrominoType.I);
 //   TetrominoType first = provider.Next(); // T
@@ -25,6 +29,29 @@ namespace Tetris.Tests.TestDoubles;
 
 public sealed class SequencePieceProvider : IPieceProvider
 {
-    public TetrominoType Next() =>
-        throw new NotImplementedException();
+    private readonly TetrominoType[] _sequence;
+    private int _index;
+
+    public SequencePieceProvider(params TetrominoType[] sequence)
+    {
+        ArgumentNullException.ThrowIfNull(sequence);
+        if (sequence.Length == 0)
+        {
+            throw new ArgumentException("固定序列不能为空。", nameof(sequence));
+        }
+
+        // 内部拷贝：调用方之后修改原数组不会影响已构造的提供器
+        _sequence = (TetrominoType[])sequence.Clone();
+    }
+
+    /// <summary>固定序列的长度（一个循环内可取的方块个数）。</summary>
+    public int Count => _sequence.Length;
+
+    public TetrominoType Next()
+    {
+        // 约定：序列耗尽后从头循环，测试可无限取用
+        TetrominoType next = _sequence[_index];
+        _index = (_index + 1) % _sequence.Length;
+        return next;
+    }
 }
