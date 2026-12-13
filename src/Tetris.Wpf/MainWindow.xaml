@@ -53,6 +53,7 @@
               </WrapPanel>
               <Button x:Name="StartButton" Content="开始游戏" Background="{StaticResource Accent}" Foreground="{StaticResource Canvas}" Click="StartClicked"/>
               <Button x:Name="PauseButton" Content="暂停" IsEnabled="False" Margin="0,6,6,0" Click="PauseClicked"/>
+              <Button x:Name="EndButton" Content="结束对局" IsEnabled="False" Margin="0,6,6,0" Click="EndClicked"/>
               <Separator Margin="0,18"/>
               <TextBlock Text="回放" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <Button Content="打开回放" Click="LoadClicked"/>
@@ -60,8 +61,8 @@
               <Button x:Name="SpeedButton" Content="播放速度 ×1" Margin="0,6,6,0" IsEnabled="False" Click="SpeedClicked"/>
               <Separator Margin="0,18"/>
               <TextBlock Text="按键" FontSize="17" FontWeight="SemiBold"/>
-              <TextBlock Text="玩家一　← → 移动&#10;↑ / Z 旋转　↓ 软降&#10;空格硬降　P 暂停" LineHeight="22" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
-              <TextBlock x:Name="Keys2" Text="玩家二　A D 移动&#10;W / Q 旋转　S 软降&#10;F 硬降" LineHeight="22" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed"/>
+              <TextBlock Text="玩家一　A D 移动&#10;W / Q 旋转　S 软降&#10;F 硬降　P 暂停" LineHeight="22" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+              <TextBlock x:Name="Keys2" Text="玩家二　← → 移动&#10;↑ / Z 旋转　↓ 软降&#10;空格硬降" LineHeight="22" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="Collapsed"/>
             </StackPanel>
           </ScrollViewer>
         </Border>

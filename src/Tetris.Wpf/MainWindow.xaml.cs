@@ -133,6 +133,7 @@ public partial class MainWindow : Window
             SaveButton.IsEnabled = recording is null;
             Solo.IsEnabled = Duel.IsEnabled = false;
             PauseButton.IsEnabled = true;
+            EndButton.IsEnabled = true;
             PauseButton.Content = "暂停";
             SpeedButton.Content = "播放速度 ×1";
             SpeedButton.IsEnabled = recording is not null;
@@ -215,6 +216,7 @@ public partial class MainWindow : Window
         active = paused = input.Enabled = false;
         Solo.IsEnabled = Duel.IsEnabled = true;
         PauseButton.IsEnabled = SpeedButton.IsEnabled = false;
+        EndButton.IsEnabled = false;
         PauseButton.Content = "暂停";
         StartButton.Content = "开始游戏";
         Status.Text = message;
@@ -244,6 +246,11 @@ public partial class MainWindow : Window
     }
 
     private void PauseClicked(object sender, RoutedEventArgs e) => TogglePause();
+
+    private void EndClicked(object sender, RoutedEventArgs e)
+    {
+        if (active) EndSession("对局已结束");
+    }
 
     private void TogglePause()
     {

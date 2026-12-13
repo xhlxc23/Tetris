@@ -38,18 +38,18 @@ public sealed class InputManager
             if (!Enabled || Keyboard.Modifiers != ModifierKeys.None) return;
             (int Player, GameCommand Command)? action = e.Key switch
             {
-                Key.Left => (0, GameCommand.MoveLeft),
-                Key.Right => (0, GameCommand.MoveRight),
-                Key.Up => (0, GameCommand.RotateClockwise),
-                Key.Z => (0, GameCommand.RotateCounterClockwise),
-                Key.Down => (0, GameCommand.SoftDrop),
-                Key.Space => (0, GameCommand.HardDrop),
-                Key.A => (1, GameCommand.MoveLeft),
-                Key.D => (1, GameCommand.MoveRight),
-                Key.W => (1, GameCommand.RotateClockwise),
-                Key.Q => (1, GameCommand.RotateCounterClockwise),
-                Key.S => (1, GameCommand.SoftDrop),
-                Key.F => (1, GameCommand.HardDrop),
+                Key.A => (0, GameCommand.MoveLeft),
+                Key.D => (0, GameCommand.MoveRight),
+                Key.W => (0, GameCommand.RotateClockwise),
+                Key.Q => (0, GameCommand.RotateCounterClockwise),
+                Key.S => (0, GameCommand.SoftDrop),
+                Key.F => (0, GameCommand.HardDrop),
+                Key.Left => (1, GameCommand.MoveLeft),
+                Key.Right => (1, GameCommand.MoveRight),
+                Key.Up => (1, GameCommand.RotateClockwise),
+                Key.Z => (1, GameCommand.RotateCounterClockwise),
+                Key.Down => (1, GameCommand.SoftDrop),
+                Key.Space => (1, GameCommand.HardDrop),
                 Key.P => (0, GameCommand.Pause),
                 _ => null
             };

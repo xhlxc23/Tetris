@@ -40,10 +40,22 @@ using Tetris.Core.Models;
 
 namespace Tetris.Core.Engine;
 
+/**
+ * - Tick：这条命令是第几步（用来排序和回放）；
+ * - PlayerIndex：是哪个玩家在动，0 或 1（单人一般就是 0）；
+ * - Command：具体动作。
+ */
 public sealed record ReplayCommand(int Tick, int PlayerIndex, GameCommand Command);
 
+/**
+ * 回放一整局需要的全部输入：种子 + 命令序列。
+ */
 public sealed record ReplayData(IReadOnlyList<int> Seeds, IReadOnlyList<ReplayCommand> Commands);
 
+/**
+ * 把种子和命令"记下来"，不跑游戏、也不读写文件。
+ * 存文件是 WPF 层的 ReplayFileStore 干的，这样 Core 层就不用管存在哪。
+ */
 public sealed class ReplayRecorder
 {
     private readonly List<int> _seeds = new();
@@ -66,15 +78,13 @@ public sealed class ReplayRecorder
 
 public sealed class ReplayPlayer
 {
+    // 会返回重演后的最终快照。
     public GameState ReplaySingle(ReplayData data)
     {
         ValidateData(data, expectedSeedCount: 1, isMatch: false);
-
-        // 用录制的 seed 重建方块来源，保证序列与实时完全一致
         var engine = new GameEngine(new SeededPieceProvider(data.Seeds[0]));
         var state = engine.NewGame();
 
-        // 按 Tick 稳定排序（同 tick 内保持原列表顺序），逐条重演
         foreach (var cmd in data.Commands.OrderBy(c => c.Tick))
         {
             state = engine.Step(state, cmd.Command);
@@ -83,10 +93,10 @@ public sealed class ReplayPlayer
         return state;
     }
 
+    // MatchState 保存两名玩家的局面和胜负结果；这里返回重演后的最终对战快照。
     public MatchState ReplayMatch(ReplayData data)
     {
         ValidateData(data, expectedSeedCount: 2, isMatch: true);
-
         var engine = new MatchEngine(
             new SeededPieceProvider(data.Seeds[0]),
             new SeededPieceProvider(data.Seeds[1]));
@@ -102,6 +112,7 @@ public sealed class ReplayPlayer
 
     private static void ValidateData(ReplayData data, int expectedSeedCount, bool isMatch)
     {
+
         ArgumentNullException.ThrowIfNull(data);
 
         if (data.Seeds is null || data.Seeds.Count != expectedSeedCount)

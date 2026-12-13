@@ -36,6 +36,9 @@ using Tetris.Core.Models;
 
 namespace Tetris.Core.Engine;
 
+/**
+ * 这个类负责"两个人对战"
+ */
 public sealed class MatchEngine
 {
     private readonly GameEngine _player1Engine;
@@ -51,6 +54,23 @@ public sealed class MatchEngine
     public MatchState NewMatch() =>
         new(_player1Engine.NewGame(), _player2Engine.NewGame(), winner: null);
 
+    /**
+     *
+     * 参数：
+     * - state：当前对战局面（不会被改）；
+     * - playerIndex：0 是玩家 1，1 是玩家 2；别的数字都算无效；
+     * - command：要执行的动作，是 GameCommand 枚举里的一个值（如 MoveLeft 左移、HardDrop 硬降）。
+     *
+     * 返回：新的 MatchState，可能带上获胜方。
+     *
+     * 处理顺序：
+     * 1. Restart：整场重开（就算已经有人赢了也能重开）；
+     * 2. playerIndex 不对：原样返回；
+     * 3. 已经分出胜负：后面的动作不理会；
+     * 4. 把动作交给"行动玩家"的引擎；
+     * 5. 按这次消的行数给对方加垃圾行；
+     * 6. 看有没有人 GameOver，定出赢家。
+     */
     public MatchState Step(MatchState state, int playerIndex, GameCommand command)
     {
         // Restart 重开整场，即使当前已经有胜者也允许重新开始。
@@ -77,10 +97,20 @@ public sealed class MatchEngine
         var actorBefore = isPlayer1 ? state.Player1 : state.Player2;
         var opponentBefore = isPlayer1 ? state.Player2 : state.Player1;
 
-        // 1. 路由命令到行动方
+        /*
+         * 第一步：先把动作交给行动玩家的单局引擎。
+         * GameEngine.Step 不会改传入的局面，所以 actorBefore 还是"动手前"的样子，
+         * 可以拿来和 actorAfter 比较。
+         */
         var actorAfter = engine.Step(actorBefore, command);
 
-        // 2. 本次消行数 = 新老状态累计消行之差
+        /*
+         * 第二步：算这一下到底消了几行。
+         * LinesCleared 记的是"累计"，所以用"动手后 - 动手前"。
+         * 如果行动方这一下刚好 GameOver（GameStatus 枚举里的一个值，表示这局已经结束、方块堆到了顶），
+         * 就不再给对方发垃圾行。
+         * GameRules.GarbageLinesFor(...) 是普通静态方法调用，返回"该给对方几行垃圾"。
+         */
         int clearedDelta = actorAfter.LinesCleared - actorBefore.LinesCleared;
         int garbage = actorAfter.Status == GameStatus.GameOver
             ? 0
@@ -89,13 +119,17 @@ public sealed class MatchEngine
         var opponentAfter = opponentBefore;
         if (garbage > 0 && opponentBefore.Status != GameStatus.GameOver)
         {
-            // 改对方棋盘前先深拷贝，绝不修改入参
+            /*
+             * 棋盘是能被改的对象，先复制对手的棋盘；
+             * 后面的 AddGarbageLine 只写这份副本，原 MatchState 里的棋盘不动。
+             */
             var board = opponentBefore.Board.Clone();
             bool overflowed = false;
             for (int i = 0; i < garbage; i++)
             {
-                // 空洞列从确定性的对局状态推导，不消耗方块 Provider 序列；
-                // 因此对战回放可复现，且垃圾行不会改变攻击方后续方块。
+                /*
+                 * 垃圾行上那个"缺口"所在列，由"累计消行数 + 玩家编号 + 第几条垃圾行"取余算出来。
+                 */
                 int holeColumn = (actorAfter.LinesCleared + playerIndex + i) % board.Width;
                 for (int x = 0; x < board.Width; x++)
                 {
@@ -105,18 +139,23 @@ public sealed class MatchEngine
                         break;
                     }
                 }
-
                 board.AddGarbageLine(holeColumn);
             }
 
-            // 垃圾行挤出顶部固定方块，或顶到当前活动方块时，对方 GameOver。
+            /*
+             * 除了固定方块被顶出去，垃圾行还可能把"当前活动方块"顶到已固定的方块上。
+             * CollisionDetector 是"碰撞检测"工具（静态类，直接用类名调用，不用 new 出来）。
+             * CanPlace(棋盘, 格子列表) 只回答 true / false：这些格子能不能放进棋盘（不越界、不和固定方块重叠）。
+             * 它只做判断，不修改棋盘。这里用它检查活动方块的每一格：越界或重叠都算不能放。
+             * 语法：opponentBefore.Current is { } cur 是"模式匹配"，
+             * 意思是"如果 Current 不是 null，就把它存进新变量 cur 并让条件成立"。
+             */
             var opponentStatus = opponentBefore.Status;
             if (overflowed ||
                 (opponentBefore.Current is { } cur && !CollisionDetector.CanPlace(board, cur.Cells)))
             {
                 opponentStatus = GameStatus.GameOver;
             }
-
             opponentAfter = new GameState(
                 board,
                 opponentBefore.Current,
@@ -126,8 +165,6 @@ public sealed class MatchEngine
                 opponentBefore.LinesCleared,
                 opponentStatus);
         }
-
-        // 3. 胜负判定：任一方 GameOver → 另一方胜
         int? winner = null;
         if (actorAfter.Status == GameStatus.GameOver)
         {
@@ -137,7 +174,6 @@ public sealed class MatchEngine
         {
             winner = isPlayer1 ? 1 : 2;
         }
-
         return isPlayer1
             ? new MatchState(actorAfter, opponentAfter, winner)
             : new MatchState(opponentAfter, actorAfter, winner);
